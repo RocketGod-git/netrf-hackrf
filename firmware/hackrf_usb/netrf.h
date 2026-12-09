@@ -75,6 +75,36 @@ void netrf_radio_mode(uint8_t mode);                 // 0 off, 1 rx
 #define NETRF_CRUMB_BASE ((volatile uint32_t*) 0x1000FF00)
 #define NETRF_CRUMB(n) do { NETRF_CRUMB_BASE[0] = 0x3146524Eu; NETRF_CRUMB_BASE[1] = (n); NETRF_CRUMB_BASE[2] |= (1u << (n)); } while (0)
 
+/* Endpoints of the NCM function (interface 0 keeps the stock 0x81 / 0x02). */
+#define NETRF_NCM_INT_EP 0x83
+#define NETRF_NCM_IN_EP  0x84
+#define NETRF_NCM_OUT_EP 0x04
+
+/* RX ownership: true once (then cleared) when NetRF's 'M 1' started the current RX. */
+bool netrf_take_rx_owner(void);
+bool netrf_rx_is_active(void);
+
+typedef struct {
+	bool link_up;    // host selected the NCM data interface
+	bool leased;     // host took 10.77.0.2 by DHCP
+	bool net_rx;     // IQ streaming over the network
+	uint32_t packets; // IQ packets sent this stream
+	uint32_t drops;   // samples lost (M0 shortfalls + ring laps)
+	uint32_t payload; // IQ bytes per packet
+} netrf_status_t;
+void netrf_status(netrf_status_t* st);
+
+/* PortaPack screen panel (common/netrf_ui.inc), refreshed from netrf_poll. */
+void netrf_ui_tick(void);
+extern bool netrf_personality_ncm;
+uint8_t netrf_host_kind(void);
+void netrf_probe_clear(void);
+uint32_t netrf_probe_count(void);
+void netrf_probe_boot(void);
+void netrf_probe_note(uint32_t tag, uint32_t value);
+usb_request_status_t netrf_vendor_request(usb_endpoint_t* const endpoint, const usb_transfer_stage_t stage);
+usb_request_status_t usb_vendor_request(usb_endpoint_t* const endpoint, const usb_transfer_stage_t stage);
+
 void netrf_watchdog_start(void);
 void netrf_watchdog_feed(void);
 void netrf_reboot_now(void);

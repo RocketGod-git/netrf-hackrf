@@ -34,6 +34,7 @@ static const uint8_t bcast_mac[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 static uint16_t ip_id;
 static bool link_up;
+static bool leased;
 
 /* Stream state. */
 static bool streaming;
@@ -63,6 +64,7 @@ static uint16_t csum(const uint8_t* p, size_t n, uint32_t sum)
 void netrf_net_link_changed(bool up)
 {
 	link_up = up;
+	if (!up) leased = false;
 	if (!up) streaming = false;
 }
 
@@ -131,7 +133,7 @@ static void dhcp_rx(const uint8_t* f, const uint8_t* d, size_t len)
 	}
 	uint8_t reply;
 	if (type == 1) reply = 2;      // DISCOVER -> OFFER
-	else if (type == 3) reply = 5; // REQUEST -> ACK
+	else if (type == 3) { reply = 5; leased = true; } // REQUEST -> ACK
 	else return;
 	static uint8_t m[300];
 	memset(m, 0, sizeof m);
@@ -303,6 +305,17 @@ static bool rx_active;
 void netrf_rx_begin(void) { rx_seq = 0; rx_skipped = 0; rx_active = true; }
 void netrf_rx_note_skip(uint32_t bytes) { rx_skipped += bytes; }
 void netrf_rx_end(void) { rx_active = false; }
+bool netrf_rx_is_active(void) { return rx_active; }
+
+void netrf_status(netrf_status_t* st)
+{
+	st->link_up = link_up;
+	st->leased = link_up && leased;
+	st->net_rx = rx_active && link_up && stream_port != 0;
+	st->packets = rx_seq;
+	st->drops = m0_state.num_shortfalls + rx_skipped;
+	st->payload = stream_payload;
+}
 
 uint32_t netrf_rx_payload(void)
 {

@@ -62,7 +62,22 @@ int netrf_radio_set_gain(char which, uint8_t value)
 	}
 }
 
+static volatile bool rx_owner;
+
+bool netrf_take_rx_owner(void)
+{
+	const bool o = rx_owner;
+	rx_owner = false;
+	return o;
+}
+
 void netrf_radio_mode(uint8_t mode)
 {
-	request_transceiver_mode(mode == 1 ? TRANSCEIVER_MODE_RX : TRANSCEIVER_MODE_OFF);
+	if (mode == 1) {
+		rx_owner = true;
+		request_transceiver_mode(TRANSCEIVER_MODE_RX);
+	} else if (netrf_rx_is_active()) {
+		/* Never stop a stream a USB host (libhackrf) started. */
+		request_transceiver_mode(TRANSCEIVER_MODE_OFF);
+	}
 }

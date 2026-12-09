@@ -450,9 +450,16 @@ static void usb_controller_reset(void)
 	while (usb_controller_is_resetting()) {}
 }
 
+#ifdef NETRF
+void netrf_probe_reset(void);
+#endif
+
 static void usb_bus_reset(usb_device_t* const device)
 {
 	// According to UM10503 v1.4 section 23.10.3 "Bus reset":
+#ifdef NETRF
+	netrf_probe_reset();
+#endif
 	usb_reset_all_endpoints();
 	usb_set_address_immediate(device, 0);
 	usb_set_configuration(device, 0);

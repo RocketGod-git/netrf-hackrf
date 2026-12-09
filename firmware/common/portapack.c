@@ -349,6 +349,36 @@ static uint32_t portapack_lcd_read_display_id(void)
 	return value5 + (value4 << 8) + (value3 << 16);
 }
 
+#ifdef NETRF
+/* Bench screenshot: read one 240-pixel row of the LCD frame memory (RAMRD 0x2E). 3 bytes per pixel
+ * (R, G, B, 6 bits each, left aligned), 720 bytes. Short strobes, unlike the 355 us display-id read. */
+static uint32_t netrf_lcd_read2(void)
+{
+	portapack_dir_read();
+	portapack_lcd_rd_assert();
+	delay_us(1);
+	const uint32_t hi = portapack_data_read();
+	portapack_lcd_rd_deassert();
+	delay_us(1);
+	const uint32_t lo = portapack_data_read();
+	return (hi << 8) | lo;
+}
+
+uint32_t netrf_lcd_read_row(const uint16_t y, uint8_t* out)
+{
+	portapack_lcd_caset(0, 239);
+	portapack_lcd_paset(y, y);
+	portapack_lcd_data_write_command_and_data(0x2e, 0, 0);
+	(void) netrf_lcd_read2(); /* dummy */
+	for (uint32_t i = 0; i < 360; i++) {
+		const uint32_t w = netrf_lcd_read2();
+		out[2 * i] = w >> 8;
+		out[2 * i + 1] = w;
+	}
+	return 720;
+}
+#endif
+
 static void portapack_lcd_init(void)
 {
 	uint32_t dispid = portapack_lcd_read_display_id();
@@ -767,6 +797,12 @@ static uint32_t jtag_pp_idcode(void)
 static bool portapack_detect(void)
 {
 	const uint32_t idcode = jtag_pp_idcode();
+#ifdef NETRF
+	{
+		extern void netrf_probe_note(uint32_t tag, uint32_t value);
+		netrf_probe_note(0xCCCCCCCCu, idcode);
+	}
+#endif
 
 	/* 0x020A50DD => Altera 5M40ZE64C5N
 	   0x00025610 => AGM Microelectronics AG256SL100 */

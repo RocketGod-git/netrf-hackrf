@@ -61,11 +61,7 @@ usb_endpoint_t usb_endpoint_bulk_in = {
 	.out = 0,
 	.setup_complete = 0,
 	.transfer_complete = usb_queue_transfer_complete};
-#ifdef NETRF /* NETRF_BULK_IN_DEPTH */
-static USB_DEFINE_QUEUE(usb_endpoint_bulk_in, 2);
-#else
 static USB_DEFINE_QUEUE(usb_endpoint_bulk_in, 1);
-#endif
 
 usb_endpoint_t usb_endpoint_bulk_out = {
 	.address = 0x02,

@@ -213,11 +213,12 @@ const usb_request_handlers_t usb_request_handlers = {
 #ifdef NETRF
 	.standard = netrf_standard_request,
 	.class = netrf_class_request,
+	.vendor = netrf_vendor_request,
 #else
 	.standard = usb_standard_request,
 	.class = 0,
-#endif
 	.vendor = usb_vendor_request,
+#endif
 	.reserved = 0,
 };
 
@@ -438,7 +439,7 @@ int main(void)
 	NETRF_CRUMB_BASE[2] = 0;
 	NETRF_CRUMB_BASE[3] = 0;
 	NETRF_CRUMB(1);
-	netrf_watchdog_start();
+	netrf_probe_boot();
 #endif
 	// Copy M0 image from ROM before SPIFI is disabled
 	m0_rom_to_ram();
@@ -578,11 +579,9 @@ int main(void)
 	radio_init(&radio);
 
 #ifdef IS_EXPANSION_COMPATIBLE
-#if !defined(NETRF) || defined(NETRF_PORTAPACK) /* NETRF_NO_PORTAPACK */
 	if (IS_EXPANSION_COMPATIBLE) {
 		portapack_init();
 	}
-#endif
 #endif
 
 #ifndef DFU_MODE

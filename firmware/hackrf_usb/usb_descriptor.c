@@ -22,15 +22,6 @@
 
 #include "usb_descriptor.h"
 
-#ifdef NETRF /* NETRF_RENAME */
-#define usb_descriptor_device_hackrf usb_descriptor_device_hackrf_stock
-#define usb_descriptor_device_qualifier usb_descriptor_device_qualifier_stock
-#define usb_descriptor_configuration_full_speed usb_descriptor_configuration_full_speed_stock
-#define usb_descriptor_configuration_high_speed usb_descriptor_configuration_high_speed_stock
-#define usb_descriptor_strings_praline usb_descriptor_strings_praline_stock
-#define usb_descriptor_strings_hackrf_one usb_descriptor_strings_hackrf_one_stock
-#endif
-
 #include <stdint.h>
 
 #include <usb_type.h>
@@ -397,11 +388,5 @@ uint8_t wcid_feature_descriptor[] = {
 };
 
 #ifdef NETRF
-#undef usb_descriptor_device_hackrf
-#undef usb_descriptor_device_qualifier
-#undef usb_descriptor_configuration_full_speed
-#undef usb_descriptor_configuration_high_speed
-#undef usb_descriptor_strings_praline
-#undef usb_descriptor_strings_hackrf_one
 #include "netrf_descriptors.inc"
 #endif

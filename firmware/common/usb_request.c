@@ -27,6 +27,10 @@
 #include "usb.h"
 #include "usb_queue.h"
 
+#ifdef NETRF
+void netrf_probe_setup(const uint8_t* setup);
+#endif
+
 static void usb_request(usb_endpoint_t* const endpoint, const usb_transfer_stage_t stage)
 {
 	usb_request_status_t status = USB_REQUEST_STATUS_STALL;
@@ -67,6 +71,9 @@ void usb_setup_complete(usb_endpoint_t* const endpoint)
 	usb_endpoint_flush(endpoint->in);
 	usb_endpoint_flush(endpoint->out);
 
+#ifdef NETRF
+	netrf_probe_setup((const uint8_t*) &endpoint->setup);
+#endif
 	usb_request(endpoint, USB_TRANSFER_STAGE_SETUP);
 }
 

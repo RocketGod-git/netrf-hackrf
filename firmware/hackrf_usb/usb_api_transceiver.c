@@ -350,10 +350,8 @@ void transceiver_usb_setup_complete(usb_endpoint_t* const endpoint)
 // Must be called from an atomic context (normally USB ISR)
 void request_transceiver_mode(transceiver_mode_t mode)
 {
-#ifndef NETRF /* NETRF_NOFLUSH */
 	usb_endpoint_flush(&usb_endpoint_bulk_in);
 	usb_endpoint_flush(&usb_endpoint_bulk_out);
-#endif
 
 	transceiver_request.mode = mode;
 	transceiver_request.seq++;
@@ -364,10 +362,8 @@ void transceiver_shutdown(void)
 	baseband_streaming_disable(&sgpio_config);
 	operacake_sctimer_reset_state();
 
-#ifndef NETRF /* NETRF_NOFLUSH */
 	usb_endpoint_flush(&usb_endpoint_bulk_in);
 	usb_endpoint_flush(&usb_endpoint_bulk_out);
-#endif
 
 	led_off(LED2);
 	led_off(LED3);
@@ -694,13 +690,22 @@ void rx_mode(uint32_t seq)
 
 	baseband_streaming_enable(&sgpio_config);
 #ifdef NETRF
-	netrf_rx_begin();
+	/* NETRF_OWNER: samples go over the network only when NetRF asked for this RX; a USB host (libhackrf)
+	 * gets the stock bulk path, untouched. */
+	const bool netrf_owned = netrf_take_rx_owner();
+	if (netrf_owned) {
+		netrf_rx_begin();
+	}
 #endif
 
 	while (transceiver_request.seq == seq) {
 		start_dma_if_possible(DIRECTION_RX, DMA_TRANSFER_SIZE);
 #ifdef NETRF /* NETRF_RX */
-		netrf_rx_if_possible();
+		if (netrf_owned) {
+			netrf_rx_if_possible();
+		} else {
+			start_usb_if_possible(DIRECTION_RX);
+		}
 		netrf_poll();
 #else
 		start_usb_if_possible(DIRECTION_RX);
@@ -725,7 +730,9 @@ void rx_mode(uint32_t seq)
 	}
 
 #ifdef NETRF
-	netrf_rx_end();
+	if (netrf_owned) {
+		netrf_rx_end();
+	}
 #endif
 	transceiver_shutdown();
 }

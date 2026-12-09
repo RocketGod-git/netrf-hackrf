@@ -508,15 +508,26 @@ static void portapack_radio_path_redraw(void)
 	}
 }
 
+#ifdef NETRF
+static void netrf_ui_draw_static(void);
+static bool netrf_ui_on;
+#endif
+
 static void portapack_ui_init(void)
 {
 	portapack_clear_display(color_background);
 	portapack_backlight(true);
 	portapack_radio_path_redraw();
+#ifdef NETRF
+	netrf_ui_draw_static();
+#endif
 }
 
 static void portapack_ui_deinit(void)
 {
+#ifdef NETRF
+	netrf_ui_on = false;
+#endif
 	portapack_clear_display(color_background);
 	portapack_backlight(false);
 }
@@ -794,3 +805,7 @@ const hackrf_ui_t* portapack_hackrf_ui_init(void)
 		return NULL;
 	}
 }
+
+#ifdef NETRF
+#include "../hackrf_usb/netrf_ui.inc"
+#endif
