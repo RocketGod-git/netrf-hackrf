@@ -125,6 +125,11 @@ if(BOARD STREQUAL "PRALINE" OR BOARD STREQUAL "HACKRF_ONE" OR BOARD STREQUAL "UN
 	)
 endif()
 
+if(NETRF)
+	add_definitions(-DNETRF)
+	SET(SRC_M4 ${SRC_M4} netrf_usb.c netrf_net.c netrf_radio.c)
+endif()
+
 if(BOARD STREQUAL "RAD1O")
 	SET(SRC_M4
 		${SRC_M4}

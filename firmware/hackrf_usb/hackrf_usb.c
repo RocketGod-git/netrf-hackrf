@@ -85,6 +85,9 @@
 #include "usb_descriptor.h"
 #include "usb_device.h"
 #include "usb_endpoint.h"
+#ifdef NETRF /* NETRF_HOOKS */
+#include "netrf.h"
+#endif
 #ifdef IS_PRALINE
 	#include "usb_api_praline.h"
 #endif
@@ -207,14 +210,22 @@ usb_request_status_t usb_vendor_request(
 }
 
 const usb_request_handlers_t usb_request_handlers = {
+#ifdef NETRF
+	.standard = netrf_standard_request,
+	.class = netrf_class_request,
+#else
 	.standard = usb_standard_request,
 	.class = 0,
+#endif
 	.vendor = usb_vendor_request,
 	.reserved = 0,
 };
 
 void usb_configuration_changed(usb_device_t* const device)
 {
+#ifdef NETRF
+	netrf_usb_configuration_changed(device);
+#endif
 	/* Reset transceiver to idle state until other commands are received */
 	request_transceiver_mode(TRANSCEIVER_MODE_OFF);
 	if (device->configuration->number == 1) {
@@ -549,9 +560,11 @@ int main(void)
 	radio_init(&radio);
 
 #ifdef IS_EXPANSION_COMPATIBLE
+#if !defined(NETRF) || defined(NETRF_PORTAPACK) /* NETRF_NO_PORTAPACK */
 	if (IS_EXPANSION_COMPATIBLE) {
 		portapack_init();
 	}
+#endif
 #endif
 
 #ifndef DFU_MODE
@@ -591,6 +604,9 @@ int main(void)
 	usb_queue_init(&usb_endpoint_control_in_queue);
 	usb_queue_init(&usb_endpoint_bulk_out_queue);
 	usb_queue_init(&usb_endpoint_bulk_in_queue);
+#ifdef NETRF
+	netrf_usb_init();
+#endif
 
 	usb_endpoint_init(&usb_endpoint_control_out, false);
 	usb_endpoint_init(&usb_endpoint_control_in, true);
