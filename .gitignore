@@ -74,3 +74,6 @@ firmware/cpld/**/*.xwbt
 firmware/**/build
 
 *.pyc
+
+# Local firmware build folders
+firmware/build-*/
