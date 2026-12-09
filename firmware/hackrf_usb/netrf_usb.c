@@ -45,6 +45,7 @@ USB_DEFINE_QUEUE(usb_endpoint_int_in, 2);
 #define ntb_in_buf ((uint8_t(*)[NTB_IN_MAX])(NETRF_NTB_RAM + NTB_OUT_MAX))
 static volatile uint32_t ntb_out_len;
 static volatile bool ntb_out_ready;
+static volatile bool out_armed;
 static volatile bool ntb_in_busy[2];
 static volatile uint8_t data_alt;
 static uint32_t ntb_in_limit = NTB_IN_MAX;
@@ -82,7 +83,6 @@ static void ntb_out_complete(void* user_data, unsigned int bytes)
 	out_armed = false;
 }
 
-static volatile bool out_armed;
 static void arm_out(void)
 {
 	out_armed = true;
