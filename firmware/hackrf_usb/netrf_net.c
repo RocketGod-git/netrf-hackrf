@@ -297,9 +297,11 @@ void netrf_net_rx(const uint8_t* frame, size_t len)
 #include <m0_state.h>
 
 static uint32_t rx_seq;
+static uint32_t rx_skipped; /* bytes dropped because the DMA lapped us */
 static bool rx_active;
 
-void netrf_rx_begin(void) { rx_seq = 0; rx_active = true; }
+void netrf_rx_begin(void) { rx_seq = 0; rx_skipped = 0; rx_active = true; }
+void netrf_rx_note_skip(uint32_t bytes) { rx_skipped += bytes; }
 void netrf_rx_end(void) { rx_active = false; }
 
 uint32_t netrf_rx_payload(void)
@@ -316,7 +318,7 @@ bool netrf_rx_emit(const uint8_t* a, uint32_t alen, const uint8_t* b, uint32_t b
 	uint8_t* d = udp_headers(fr, stream_mac, stream_ip, CTRL_PORT, stream_port, 12 + P);
 	d[0] = 'N'; d[1] = 'R'; d[2] = 'D'; d[3] = '1';
 	wbe32(d + 4, rx_seq++);
-	wbe32(d + 8, m0_state.num_shortfalls);
+	wbe32(d + 8, m0_state.num_shortfalls + rx_skipped);
 	memcpy(d + 12, a, alen);
 	if (blen) memcpy(d + 12 + alen, b, blen);
 	netrf_tx_commit(flen);

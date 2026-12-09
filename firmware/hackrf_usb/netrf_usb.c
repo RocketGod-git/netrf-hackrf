@@ -18,8 +18,8 @@
 #include "usb_device.h"
 #include "usb_endpoint.h"
 
-#define NTB_OUT_MAX 4096u
-#define NTB_IN_MAX  8192u
+#define NTB_OUT_MAX 2048u
+#define NTB_IN_MAX  4096u
 #define NTB_MAX_DGRAMS 12u
 #define NTH16_SIG 0x484D434Eu // "NCMH"
 #define NDP16_SIG0 0x304D434Eu // "NCM0" (no CRC)
@@ -37,12 +37,13 @@ usb_endpoint_t usb_endpoint_int_in = {
 	.transfer_complete = usb_queue_transfer_complete};
 USB_DEFINE_QUEUE(usb_endpoint_int_in, 2);
 
-/* NTB buffers live in the upper 32 KB of local SRAM bank 0 (0x10010000..0x10017FFF on the LPC4320). The HackRF
- * linker script only claims the first 64 KB of that 96 KB bank, Mayhem hands HackRF mode the whole bank, and
- * keeping these 20 KB out of .bss leaves the stack its room (a full .bss overflowed the stack into statics). */
-#define NETRF_NTB_RAM 0x10010000u
-#define ntb_out_buf ((uint8_t*) NETRF_NTB_RAM)
-#define ntb_in_buf ((uint8_t(*)[NTB_IN_MAX])(NETRF_NTB_RAM + NTB_OUT_MAX))
+/* RAM placement (RAM_MODE build launched by Mayhem): usb_bulk_buffer, the RX sample ring the GPDMA writes,
+ * sits at 0x10010000, so nothing of ours may live there. The two IN buffers use the gap between the end of
+ * the loaded image (about 0x1000DCC8) and the boot crumbs at 0x1000FF00; the build script checks the image
+ * never grows past 0x1000DE00. The small OUT buffer stays in .bss, leaving the stack ~15 KB. */
+#define NETRF_NTB_IN_RAM 0x1000DE00u
+static uint8_t ntb_out_buf[NTB_OUT_MAX] ATTR_ALIGNED(4);
+#define ntb_in_buf ((uint8_t(*)[NTB_IN_MAX]) NETRF_NTB_IN_RAM)
 static volatile uint32_t ntb_out_len;
 static volatile bool ntb_out_ready;
 static volatile bool out_armed;

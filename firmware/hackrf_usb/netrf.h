@@ -78,3 +78,4 @@ void netrf_radio_mode(uint8_t mode);                 // 0 off, 1 rx
 void netrf_watchdog_start(void);
 void netrf_watchdog_feed(void);
 void netrf_reboot_now(void);
+void netrf_rx_note_skip(uint32_t bytes);

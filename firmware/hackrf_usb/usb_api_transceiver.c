@@ -663,6 +663,14 @@ static void netrf_rx_if_possible(void)
 	}
 	for (int guard = 0; guard < 32; guard++) {
 		const uint32_t avail = m0_state.m4_count - usb_completed;
+		/* NETRF_LAP_GUARD: the stock RX space check never holds the DMA back, so if we fall too far behind the
+		 * ring has been overwritten. Jump to recent data and count it as a NetRF-side drop. */
+		if (avail > USB_BULK_BUFFER_SIZE - DMA_TRANSFER_SIZE) {
+			netrf_rx_note_skip(avail - DMA_TRANSFER_SIZE);
+			usb_completed = m0_state.m4_count - DMA_TRANSFER_SIZE;
+			usb_started = usb_completed;
+			continue;
+		}
 		if (avail < P) {
 			return;
 		}
