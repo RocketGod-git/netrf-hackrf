@@ -95,6 +95,10 @@ usb_request_status_t usb_vendor_request_read_spiflash(
 	uint16_t len;
 
 	if (stage == USB_TRANSFER_STAGE_SETUP) {
+		/* RECOVERY_FLASH_INIT: a RAM/DFU image never ran w25q80bv_setup */
+		if (spi_flash.num_bytes == 0) {
+			w25q80bv_setup(&spi_flash);
+		}
 		addr = (endpoint->setup.value << 16) | endpoint->setup.index;
 		len = endpoint->setup.length;
 		if ((len > spi_flash.page_len) || (addr > spi_flash.num_bytes) ||

@@ -48,6 +48,9 @@
 
 #include "usb_buffer.h"
 #include "usb_endpoint.h"
+#ifdef NETRF
+#include "netrf.h"
+#endif
 
 #define USB_TRANSFER_SIZE 0x4000
 #define DMA_TRANSFER_SIZE 0x2000
@@ -634,17 +637,56 @@ void start_usb_if_possible(direction_t direction)
 	usb_started += USB_TRANSFER_SIZE;
 }
 
+#ifdef NETRF
+/* NetRF: move samples the DMA already copied into the bulk ring out as UDP packets, then mark them
+ * consumed (usb_completed) so start_dma_if_possible sees the space again. */
+static void netrf_rx_if_possible(void)
+{
+	const uint32_t P = netrf_rx_payload();
+	if (P == 0) {
+		return;
+	}
+	for (int guard = 0; guard < 32; guard++) {
+		const uint32_t avail = m0_state.m4_count - usb_completed;
+		if (avail < P) {
+			return;
+		}
+		const uint32_t off = usb_completed & USB_BULK_BUFFER_MASK;
+		uint32_t first = USB_BULK_BUFFER_SIZE - off;
+		if (first > P) {
+			first = P;
+		}
+		if (!netrf_rx_emit(&usb_bulk_buffer[off], first, &usb_bulk_buffer[0], P - first)) {
+			return;
+		}
+		usb_completed += P;
+		usb_started = usb_completed;
+	}
+}
+#endif
+
 void rx_mode(uint32_t seq)
 {
 	transceiver_startup(TRANSCEIVER_MODE_RX);
 
 	baseband_streaming_enable(&sgpio_config);
 
+#ifdef NETRF /* NETRF_RX */
+	netrf_rx_begin();
+	while (transceiver_request.seq == seq) {
+		start_dma_if_possible(DIRECTION_RX, DMA_TRANSFER_SIZE);
+		netrf_rx_if_possible();
+		radio_update(&radio);
+		netrf_poll();
+	}
+	netrf_rx_end();
+#else
 	while (transceiver_request.seq == seq) {
 		start_dma_if_possible(DIRECTION_RX, DMA_TRANSFER_SIZE);
 		start_usb_if_possible(DIRECTION_RX);
 		radio_update(&radio);
 	}
+#endif
 
 	transceiver_shutdown();
 }
@@ -764,5 +806,8 @@ void off_mode(uint32_t seq)
 {
 	while (transceiver_request.seq == seq) {
 		radio_update(&radio);
+#ifdef NETRF
+		netrf_poll();
+#endif
 	}
 }
