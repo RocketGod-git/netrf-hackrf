@@ -28,6 +28,9 @@
  */
 
 #include "w25q80bv.h"
+#ifdef NETRF /* NETRF_WDT_FLASH: chip erase takes longer than the NetRF watchdog */
+void netrf_watchdog_feed(void);
+#endif
 
 #include <stdint.h>
 #include <stddef.h>
@@ -156,7 +159,11 @@ void w25q80bv_get_unique_id(w25q80bv_driver_t* const drv, w25q80bv_unique_id_t* 
 
 void w25q80bv_wait_while_busy(w25q80bv_driver_t* const drv)
 {
-	while (w25q80bv_get_status(drv) & W25Q80BV_STATUS_BUSY) {}
+	while (w25q80bv_get_status(drv) & W25Q80BV_STATUS_BUSY) {
+#ifdef NETRF
+		netrf_watchdog_feed();
+#endif
+	}
 }
 
 void w25q80bv_write_enable(w25q80bv_driver_t* const drv)
