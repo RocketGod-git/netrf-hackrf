@@ -219,6 +219,10 @@ static void ctrl_rx(const uint8_t* f, uint32_t sip, uint16_t sport, const uint8_
 		netrf_radio_mode(d[4]);
 		r[n++] = d[4];
 		break;
+	case 'Z': // reboot (back to Mayhem when launched from its HackRF mode)
+		send_udp(f + 6, sip, CTRL_PORT, sport, r, n);
+		netrf_reboot_now();
+		return;
 	case 'T': {
 		const uint32_t v[] = {
 			netrf_stats.ntb_out, netrf_stats.ntb_out_bad, netrf_stats.frames_in, netrf_stats.ntb_in,

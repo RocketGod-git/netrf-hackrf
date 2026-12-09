@@ -19,7 +19,7 @@
 #include "usb_endpoint.h"
 
 #define NTB_OUT_MAX 4096u
-#define NTB_IN_MAX  6144u
+#define NTB_IN_MAX  8192u
 #define NTB_MAX_DGRAMS 12u
 #define NTH16_SIG 0x484D434Eu // "NCMH"
 #define NDP16_SIG0 0x304D434Eu // "NCM0" (no CRC)
@@ -37,8 +37,12 @@ usb_endpoint_t usb_endpoint_int_in = {
 	.transfer_complete = usb_queue_transfer_complete};
 USB_DEFINE_QUEUE(usb_endpoint_int_in, 2);
 
-static uint8_t ntb_out_buf[NTB_OUT_MAX] ATTR_ALIGNED(4);
-static uint8_t ntb_in_buf[2][NTB_IN_MAX] ATTR_ALIGNED(4);
+/* NTB buffers live in the upper 32 KB of local SRAM bank 0 (0x10010000..0x10017FFF on the LPC4320). The HackRF
+ * linker script only claims the first 64 KB of that 96 KB bank, Mayhem hands HackRF mode the whole bank, and
+ * keeping these 20 KB out of .bss leaves the stack its room (a full .bss overflowed the stack into statics). */
+#define NETRF_NTB_RAM 0x10010000u
+#define ntb_out_buf ((uint8_t*) NETRF_NTB_RAM)
+#define ntb_in_buf ((uint8_t(*)[NTB_IN_MAX])(NETRF_NTB_RAM + NTB_OUT_MAX))
 static volatile uint32_t ntb_out_len;
 static volatile bool ntb_out_ready;
 static volatile bool ntb_in_busy[2];
@@ -75,10 +79,13 @@ static void ntb_out_complete(void* user_data, unsigned int bytes)
 	(void) user_data;
 	ntb_out_len = bytes;
 	ntb_out_ready = true;
+	out_armed = false;
 }
 
+static volatile bool out_armed;
 static void arm_out(void)
 {
+	out_armed = true;
 	usb_transfer_schedule(&usb_endpoint_bulk_out, ntb_out_buf, NTB_OUT_MAX, ntb_out_complete, NULL);
 }
 
@@ -219,6 +226,7 @@ static void send_link_notifications(void)
 
 static void set_data_alt(uint8_t alt)
 {
+	NETRF_CRUMB(10);
 	netrf_stats.alt_sets++;
 	if (alt == 1) {
 		usb_endpoint_init(&usb_endpoint_bulk_in, false);
@@ -249,6 +257,7 @@ void netrf_usb_init(void)
 
 void netrf_usb_configuration_changed(usb_device_t* const device)
 {
+	NETRF_CRUMB(9);
 	data_alt = 0;
 	build_open = false;
 	ntb_in_busy[0] = ntb_in_busy[1] = false;
@@ -344,6 +353,9 @@ usb_request_status_t netrf_class_request(usb_endpoint_t* const endpoint, const u
 
 void netrf_poll(void)
 {
+	if (!netrf_link_up() || out_armed || ntb_out_ready) {
+		netrf_watchdog_feed();
+	}
 	if (ntb_out_ready) {
 		netrf_stats.ntb_out++;
 		parse_ntb_out(ntb_out_buf, ntb_out_len);
@@ -351,4 +363,34 @@ void netrf_poll(void)
 		if (netrf_link_up()) arm_out();
 	}
 	netrf_net_poll();
+}
+
+/* ---- Watchdog self-reboot (dev loop: a hang or fault returns to Mayhem with no button) ---- */
+#define WWDT_MOD  (*(volatile uint32_t*) 0x40080000u)
+#define WWDT_TC   (*(volatile uint32_t*) 0x40080004u)
+#define WWDT_FEED (*(volatile uint32_t*) 0x40080008u)
+static inline void wwdt_feed_seq(void)
+{
+	__asm__ volatile("cpsid i");
+	WWDT_FEED = 0xAA;
+	WWDT_FEED = 0x55;
+	__asm__ volatile("cpsie i");
+}
+void netrf_watchdog_start(void)
+{
+	WWDT_TC = 0x00FFFFFFu; /* IRC/4 = 3 MHz: about 5.6 s */
+	WWDT_MOD = 0x3; /* WDEN | WDRESET */
+	wwdt_feed_seq();
+}
+void netrf_watchdog_feed(void)
+{
+	if (WWDT_MOD & 1u) wwdt_feed_seq();
+}
+void netrf_reboot_now(void)
+{
+	WWDT_TC = 0xFFu;
+	WWDT_MOD = 0x3;
+	WWDT_FEED = 0xAA;
+	WWDT_FEED = 0x55;
+	while (1) {}
 }

@@ -350,8 +350,10 @@ void transceiver_usb_setup_complete(usb_endpoint_t* const endpoint)
 // Must be called from an atomic context (normally USB ISR)
 void request_transceiver_mode(transceiver_mode_t mode)
 {
+#ifndef NETRF /* NETRF_NOFLUSH */
 	usb_endpoint_flush(&usb_endpoint_bulk_in);
 	usb_endpoint_flush(&usb_endpoint_bulk_out);
+#endif
 
 	transceiver_request.mode = mode;
 	transceiver_request.seq++;
@@ -362,8 +364,10 @@ void transceiver_shutdown(void)
 	baseband_streaming_disable(&sgpio_config);
 	operacake_sctimer_reset_state();
 
+#ifndef NETRF /* NETRF_NOFLUSH */
 	usb_endpoint_flush(&usb_endpoint_bulk_in);
 	usb_endpoint_flush(&usb_endpoint_bulk_out);
+#endif
 
 	led_off(LED2);
 	led_off(LED3);

@@ -51,6 +51,17 @@ __attribute__((used)) void hard_fault_handler_c(uint32_t* args)
 {
 	/* hard_fault_stack_pt contains registers saved before the hard fault */
 	hard_fault_stack_pt = (hard_fault_stack_t*) args;
+#ifdef NETRF /* NETRF fault crumbs */
+	{
+		volatile uint32_t* c = (volatile uint32_t*) 0x1000FF00;
+		c[3] = 0xDEAD0001u; c[4] = args[6]; c[5] = args[5];
+		c[6] = *(volatile uint32_t*) 0xE000ED28; c[7] = *(volatile uint32_t*) 0xE000ED2C;
+	}
+	{
+		extern void netrf_reboot_now(void);
+		netrf_reboot_now();
+	}
+#endif
 
 	// args[0-7]: r0, r1, r2, r3, r12, lr, pc, psr
 	// Other interesting registers to examine:

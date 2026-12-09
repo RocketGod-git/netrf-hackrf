@@ -70,3 +70,11 @@ int netrf_radio_set_rate(uint32_t freq_hz, uint32_t divider);
 int netrf_radio_set_filter(uint32_t bandwidth_hz);
 int netrf_radio_set_gain(char which, uint8_t value); // 'L' LNA dB, 'V' VGA dB, 'A' amp, 'B' bias tee
 void netrf_radio_mode(uint8_t mode);                 // 0 off, 1 rx
+
+/* Boot breadcrumbs, readable after a reset (e.g. with Mayhem's read_memory). */
+#define NETRF_CRUMB_BASE ((volatile uint32_t*) 0x1000FF00)
+#define NETRF_CRUMB(n) do { NETRF_CRUMB_BASE[0] = 0x3146524Eu; NETRF_CRUMB_BASE[1] = (n); NETRF_CRUMB_BASE[2] |= (1u << (n)); } while (0)
+
+void netrf_watchdog_start(void);
+void netrf_watchdog_feed(void);
+void netrf_reboot_now(void);

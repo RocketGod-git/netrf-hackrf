@@ -434,6 +434,12 @@ void radio_changed(const uint32_t changed)
 
 int main(void)
 {
+#ifdef NETRF
+	NETRF_CRUMB_BASE[2] = 0;
+	NETRF_CRUMB_BASE[3] = 0;
+	NETRF_CRUMB(1);
+	netrf_watchdog_start();
+#endif
 	// Copy M0 image from ROM before SPIFI is disabled
 	m0_rom_to_ram();
 
@@ -454,6 +460,9 @@ int main(void)
 	}
 	delay_ms(10);
 	pins_setup();
+#ifdef NETRF
+	NETRF_CRUMB(2);
+#endif
 	cpld_jtag_pin_setup();
 	mixer_bus_setup(&mixer);
 	sgpio_configure_pin_functions(&sgpio_config);
@@ -519,6 +528,9 @@ int main(void)
 	}
 #endif
 	cpu_clock_init();
+#ifdef NETRF
+	NETRF_CRUMB(3);
+#endif
 
 	/* Clock speed has changed, adjust I2C clock */
 	i2c_bus_start(&i2c0, &i2c_config_fast_clock);
@@ -547,12 +559,18 @@ int main(void)
 	#elif defined(RAM_MODE)
 		/* Load from SPIFI in PP mode */
 		fpga_image_load_for_pp(0);
+#ifdef NETRF
+		NETRF_CRUMB(4);
+#endif
 	#else
 		fpga_image_load(&fpga_loader, 0);
 	#endif
 		delay_us(100);
 		fpga_spi_selftest();
 		fpga_sgpio_selftest();
+#ifdef NETRF
+	NETRF_CRUMB(5);
+#endif
 	}
 #endif
 
@@ -598,6 +616,9 @@ int main(void)
 		memcpy(&usb_device, &usb_device_praline, sizeof(usb_device_praline));
 	}
 #endif
+#ifdef NETRF
+	NETRF_CRUMB(6);
+#endif
 	usb_device_init(0, &usb_device);
 
 	usb_queue_init(&usb_endpoint_control_out_queue);
@@ -616,6 +637,9 @@ int main(void)
 	hackrf_ui()->init();
 
 	usb_run(&usb_device);
+#ifdef NETRF
+	NETRF_CRUMB(7);
+#endif
 
 	rf_path_init(&rf_path);
 
@@ -647,6 +671,9 @@ int main(void)
 	}
 
 	while (true) {
+#ifdef NETRF
+		NETRF_CRUMB(8);
+#endif
 		transceiver_request_t request;
 
 		// Briefly disable USB interrupt so that we can
